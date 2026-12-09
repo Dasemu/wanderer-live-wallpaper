@@ -1,24 +1,32 @@
 name: CI
 
 on:
-  pull_request:
-    branches: [development, main]
   push:
-    branches: [development, main]
+  pull_request:
 
 jobs:
-  check:
+  ci:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Repository checks
+        run: |
+          set -euo pipefail
+          for f in $(git ls-files '*.json'); do python3 -m json.tool "$f" > /dev/null; done
+          if [ -f gradlew ]; then echo "GRADLE=true" >> "$GITHUB_ENV"; else echo "::notice::No Gradle project on this branch yet, skipping Android checks"; fi
       - uses: actions/setup-java@v4
+        if: env.GRADLE == 'true'
         with:
           distribution: temurin
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v4
+        if: env.GRADLE == 'true'
       - name: Lint
+        if: env.GRADLE == 'true'
         run: ./gradlew lintDebug
       - name: Test
+        if: env.GRADLE == 'true'
         run: ./gradlew testDebugUnitTest
       - name: Build debug APK
+        if: env.GRADLE == 'true'
         run: ./gradlew assembleDebug
